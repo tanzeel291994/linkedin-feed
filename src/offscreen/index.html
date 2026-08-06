@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Feed Organizer — storage host</title>
+  </head>
+  <body>
+    <!--
+      Invisible. This document exists only because an MV3 service worker cannot
+      spawn the Web Worker that DuckDB-WASM needs, and because OPFS wants a
+      single long-lived writer. It owns the database; everyone else asks it.
+    -->
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

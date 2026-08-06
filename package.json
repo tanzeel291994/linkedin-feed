@@ -1,0 +1,45 @@
+{
+  "name": "linkedin-feed-organizer",
+  "version": "0.1.0",
+  "description": "Privacy-first LinkedIn feed organizer (MV3 extension)",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "icons": "node scripts/make-icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:watch": "vitest",
+    "build:test": "node scripts/build.mjs --test",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "preview": "node scripts/preview.mjs",
+    "verify": "npm run typecheck && npm test && npm run build && npm run test:e2e && npm run test:sdk && npm run test:hud && npm run test:ollama",
+    "test:sdk": "node tests/e2e/sdk-check.mjs",
+    "test:ollama": "node tests/live/ollama-live.mjs",
+    "test:hud": "node tests/e2e/hud-check.mjs",
+    "package": "npm run build && node scripts/package.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "private": "true",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.115.0",
+    "@duckdb/duckdb-wasm": "1.33.1-dev64.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.2.2",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.4",
+    "esbuild": "^0.28.1",
+    "happy-dom": "^20.11.1",
+    "puppeteer-core": "^25.4.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.1.5",
+    "vitest": "^4.1.10"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-test/
+release/
+preview/
+*.log
+.DS_Store
+
+# Local Claude Code settings — machine-specific, not project config.
+.claude/
