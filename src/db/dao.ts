@@ -511,23 +511,38 @@ export async function getTopics(
   return summariseTopics(rows, topics, now);
 }
 
-/** Everything in one topic, newest first. */
-export async function getTopicPosts(topicId: string, limit: number): Promise<SearchResult> {
-  const rows = await queryRows<TopicRow>(
-    `SELECT p.post_id, p.text, p.author_name, p.first_seen_at, p.source, b.label AS bucket_label
-     FROM posts p
-     LEFT JOIN post_analysis a ON a.post_id = p.post_id
-     LEFT JOIN buckets b ON b.bucket_id = a.bucket_id
-     ORDER BY p.first_seen_at DESC`,
-  );
-  const topics = extractTopics(
-    rows.map((r) => ({ post_id: r.post_id, text: r.text, bucket_label: r.bucket_label })),
-    { limit: 400 },
-  );
-  const match = topics.find((t) => t.topic_id === topicId);
-  if (!match) return { rows: [], total: 0 };
+/**
+ * Everything in one topic, newest first.
+ *
+ * `knownIds` is the fast path: the Topics page already received the post ids
+ * with the summary, so opening a card does not have to re-derive every topic in
+ * the archive just to resolve one id. Without it a click cost as much as
+ * loading the whole page a second time.
+ */
+export async function getTopicPosts(
+  topicId: string,
+  limit: number,
+  knownIds?: string[],
+): Promise<SearchResult> {
+  let postIds = knownIds ?? [];
 
-  const ids = match.post_ids.slice(0, Math.max(1, Math.min(400, limit)));
+  if (postIds.length === 0) {
+    const rows = await queryRows<TopicRow>(
+      `SELECT p.post_id, p.text, p.author_name, p.first_seen_at, p.source, b.label AS bucket_label
+       FROM posts p
+       LEFT JOIN post_analysis a ON a.post_id = p.post_id
+       LEFT JOIN buckets b ON b.bucket_id = a.bucket_id
+       ORDER BY p.first_seen_at DESC`,
+    );
+    const topics = extractTopics(
+      rows.map((r) => ({ post_id: r.post_id, text: r.text, bucket_label: r.bucket_label })),
+      { limit: 400 },
+    );
+    postIds = topics.find((t) => t.topic_id === topicId)?.post_ids ?? [];
+  }
+  if (postIds.length === 0) return { rows: [], total: 0 };
+
+  const ids = postIds.slice(0, Math.max(1, Math.min(400, limit)));
   const placeholders = ids.map(() => '?').join(',');
   const full = await queryRows<PostRow>(
     `SELECT ${POST_SELECT} ${POST_FROM}
@@ -535,7 +550,7 @@ export async function getTopicPosts(topicId: string, limit: number): Promise<Sea
      ORDER BY p.first_seen_at DESC`,
     ids,
   );
-  return { rows: full.map(rowToAnalyzedPost), total: match.post_ids.length };
+  return { rows: full.map(rowToAnalyzedPost), total: postIds.length };
 }
 
 export async function getDays(): Promise<DayIndexEntry[]> {

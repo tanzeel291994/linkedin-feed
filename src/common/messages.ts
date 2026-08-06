@@ -101,7 +101,10 @@ export interface DbApi {
   digest: { params: { day: string; worth_reading_threshold: number }; result: DigestDay };
   days: { params: Record<string, never>; result: DayIndexEntry[] };
   topics: { params: { limit: number; from: string | null }; result: TopicsOverview };
-  topicPosts: { params: { topic_id: string; limit: number }; result: SearchResult };
+  topicPosts: {
+    params: { topic_id: string; limit: number; post_ids?: string[] };
+    result: SearchResult;
+  };
   search: { params: SearchQuery; result: SearchResult };
   stats: { params: Record<string, never>; result: CaptureStats };
   buckets: { params: Record<string, never>; result: Bucket[] };

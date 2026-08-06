@@ -129,7 +129,7 @@ export function Topics() {
                 ? 'Everything you have collected'
                 : `The last ${range.days} days`}{' '}
               — the digest shows a single day, so it will always be a smaller number.{' '}
-              {data.covered.toLocaleString()} of these posts are in a topic
+              {(data.covered ?? 0).toLocaleString()} of these posts are in a topic
               {data.untopiced > 0 ? `, ${data.untopiced.toLocaleString()} in none yet` : ''}. A post
               can belong to several, so the cards add up to more than the total.
             </p>
@@ -200,9 +200,28 @@ export function Topics() {
             </Empty>
             <CaptureStatus onRefresh={() => overview.reload()} />
           </>
+        ) : data && data.topics.length === 0 ? (
+          // Posts, but nothing clustered. Saying "no topic matches ''" here —
+          // a search-empty message with an empty search — read exactly like the
+          // page had failed to load.
+          <Empty title={`${data.total_posts.toLocaleString()} posts, but no topics yet`}>
+            A topic needs a hashtag, or a phrase that shows up across at least two different
+            posts. That has not happened yet in{' '}
+            {range.days === null ? 'this archive' : `the last ${range.days} days`}
+            {range.days !== null ? ' — try All time' : ''}. Keep scrolling your feed, or{' '}
+            <a
+              href="https://www.linkedin.com/my-items/saved-posts/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              import your saved posts
+            </a>
+            . Everything is still searchable in the{' '}
+            <a href="../archive/index.html">archive</a>.
+          </Empty>
         ) : topics.length === 0 ? (
           <Empty title={`No topic matches "${search}"`}>
-            Try a shorter word, or clear the filter to see all {data?.topics.length} topics.
+            Try a shorter word, or clear the filter to see all {data?.topics.length ?? 0} topics.
           </Empty>
         ) : (
           <>
@@ -291,7 +310,15 @@ function TopicCard({
 /** Everything in one topic, over the page rather than on another route. */
 function TopicDrawer({ topic, onClose }: { topic: TopicSummary; onClose: () => void }) {
   const posts = useAsync(
-    () => callDb('topicPosts', { topic_id: topic.topic_id, limit: POSTS_PER_TOPIC }),
+    () =>
+      callDb('topicPosts', {
+        topic_id: topic.topic_id,
+        limit: POSTS_PER_TOPIC,
+        // The card already knows which posts put the topic there. Passing them
+        // saves re-deriving every topic in the archive just to open one, which
+        // doubled the cost of a click on a large archive.
+        post_ids: topic.post_ids,
+      }),
     [topic.topic_id],
   );
 

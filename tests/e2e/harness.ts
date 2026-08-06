@@ -260,6 +260,34 @@ async function phaseWrite(): Promise<Check[]> {
   // file and found them still there.
   await duck.checkpoint();
 
+  // Topics against the real database. The preview renders canned responses, so
+  // this whole path — the query, the extractor, the shaping — had never run
+  // against DuckDB at all.
+  const overview = await dao.getTopics(60);
+  check('getTopics returns without throwing', overview !== null && Array.isArray(overview.topics),
+    `${overview?.topics?.length ?? 'null'} topics`);
+  check('topics were actually found in the sample archive', overview.topics.length > 0,
+    overview.topics.map((t) => `${t.label}(${t.post_count})`).slice(0, 5).join(', ') || 'NONE');
+  check('coverage adds up', overview.covered + overview.untopiced === overview.total_posts,
+    `${overview.covered} + ${overview.untopiced} = ${overview.total_posts}`);
+  const firstTopic = overview.topics[0];
+  if (firstTopic) {
+    const inTopic = await dao.getTopicPosts(firstTopic.topic_id, 50);
+    check('getTopicPosts returns the posts behind a topic', inTopic.rows.length > 0,
+      `${inTopic.rows.length} posts in "${firstTopic.label}"`);
+    // The fast path the page actually uses: ids come with the summary, so
+    // opening a card must not re-derive every topic in the archive.
+    const fast = await dao.getTopicPosts(firstTopic.topic_id, 50, firstTopic.post_ids);
+    check('the fast path agrees with the slow one',
+      fast.rows.length === inTopic.rows.length && fast.total === inTopic.total,
+      `${fast.rows.length} vs ${inTopic.rows.length}`);
+  } else {
+    check('getTopicPosts returns the posts behind a topic', false, 'no topic to open');
+  }
+  const windowed = await dao.getTopics(60, dayKey(Date.now() - 7 * 86400000));
+  check('a date-scoped topics query runs', Array.isArray(windowed.topics),
+    `${windowed.topics.length} topics in the last week`);
+
   check('claim flags survive the round trip',
     big.representative.analysis?.claim_flags.length === 2,
     `${big.representative.analysis?.claim_flags.length}`);
