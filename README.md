@@ -1,170 +1,128 @@
 # Feed Organizer
 
-A Chrome extension that turns a noisy LinkedIn feed into an organized daily
-digest: bucketed by topic, deduplicated into stories, scored against a taste
-profile you wrote yourself, and archived so nothing you've seen is lost.
+**Never lose a LinkedIn post again.** Everything you scroll past is archived to
+a database inside your own browser — searchable, deduplicated, and sorted into
+topics that come out of your own feed.
 
-Everything runs in your browser. There is no server, no account, and no
-telemetry. The only network call the extension ever makes is from your machine
-to your own LLM account, with your own key.
+No server. No account. Nothing is uploaded, because there is nowhere to upload
+it to.
+
+![The Topics page: an archive sorted into topics found in the feed itself](docs/topics.png)
 
 ---
+
+## Is this for you?
+
+Probably, if any of these is familiar:
+
+- **You've sent a LinkedIn post to your own DMs** so you could find it later.
+- **You opened your saved posts and LinkedIn told you "10+".** Not 47, not 212 —
+  it won't even count them. No search. No folders. Two filters: *All*, and
+  *Articles*.
+- **You remember a great post about something specific** from a few weeks ago and
+  have no way to get back to it.
+- **You use LinkedIn to learn or to find opportunities** — every fellowship post
+  in one place, every post about the thing you're working on in another — and
+  the feed actively works against that.
+- **You're tired of seeing the same story fourteen times** and want it counted
+  once.
+
+It is probably **not** for you if you want something that posts, comments,
+connects, or scrolls on your behalf. It does none of that and never will — see
+[the non-negotiables](#the-non-negotiables-and-where-they-live-in-the-code).
+
+## What it does
+
+**Archives what you already read.** As you scroll normally, each post is parsed
+out of the page and written to a local DuckDB database. Nothing is fetched;
+it only ever sees what was already on your screen.
+
+**Organizes itself.** Topics are derived from your own feed — hashtags people
+wrote, and phrases that keep recurring across posts. No topic list ships with
+the extension. If your feed is full of fellowship posts, *Fellowships* becomes a
+bucket, because your feed said so.
+
+**Collapses repeats.** The same story reposted fourteen times is one entry with
+a count, not fourteen entries.
+
+**Imports your saved posts.** Open your LinkedIn saved posts, scroll to the
+bottom once, and the archive fills immediately — you don't have to wait weeks
+for it to accumulate.
+
+![A topic opened, showing every post inside it](docs/topic-open.png)
 
 ## Install
 
+**From a release** (no toolchain needed):
+
+1. Download the `.zip` from [Releases](../../releases) and unzip it
+2. Go to `chrome://extensions` and turn on **Developer mode**
+3. Click **Load unpacked** and pick the unzipped folder
+
+**From source:**
+
 ```bash
 npm install
-npm run build
+npm run build      # → dist/
 ```
 
-Then in Chrome:
+Then load `dist/` as above. `npm run package` produces the release zip.
 
-1. Open **chrome://extensions**
-2. Turn on **Developer mode** (toggle, top right)
-3. Click **Load unpacked**
-4. Select the **`dist`** folder — the whole folder, not a file inside it
-5. Pin "Feed Organizer" from the puzzle-piece menu so the toolbar button is visible
+Open LinkedIn and scroll. The counter in the bottom-right corner shows what is
+being read; click it to see the posts and which fields parsed.
 
-The Settings page opens automatically on first install. Paste an Anthropic or
-OpenAI API key there. Capture works immediately without one; sorting needs it.
+## What it will never do
 
-### Seeing it work while you browse
+These are structural, not promises — the [non-negotiables
+table](#the-non-negotiables-and-where-they-live-in-the-code) says which file
+enforces each one.
 
-Capture is deliberately invisible to the page's own machinery, so there are two
-deliberate signals instead:
+- **No automation.** It never scrolls, clicks, likes, posts, connects, or
+  follows. Every listener is read-only.
+- **No fetching.** It reads the DOM your browser already rendered. It does not
+  request pages you didn't open.
+- **No egress.** There is no backend to send anything to. Your archive lives in
+  your browser profile.
+- **Never breaks LinkedIn.** Every selector has fallbacks and anything that
+  throws is swallowed. A missing headline is acceptable; a broken feed is not.
 
-- **A counter in the bottom-right corner of LinkedIn.** It fades to
-  near-transparent when idle and brightens on each capture. **Click it** and it
-  expands into a live panel showing the posts just read — author, snippet, and
-  the fields pulled off each one (reactions, comments, links, media, repost),
-  plus **Open digest** and **Pause** buttons. A post that only partly parsed
-  gets an amber `read 2/4 fields` tag, which turns silent selector drift into
-  something you notice while scrolling rather than a quietly thinner archive
-  weeks later. Turn it off in Settings → Capture.
-- **A badge on the toolbar icon** with the number of posts archived today. It
-  shows `❚❚` when capture is paused. This one needs no page changes at all.
+## Where your data lives
 
-Then click the toolbar button for the digest. It lands on yesterday by default —
-switch the day selector to **Today** to see what was just captured.
+In your browser profile, as a DuckDB database in OPFS. **Settings → Export
+everything** writes the whole archive — posts, activity, topics, analyses — as
+JSON, and **Delete all data** means it.
 
-**If it finds nothing**, the panel says so instead of staying silent: after
-~8 seconds on a feed page with zero posts read, it opens itself and lists which
-selector families missed and how many candidates each tried. It also runs a
-structural survey of the page — every `data-*` attribute present, the ranked
-post-card candidates, and a structure-only skeleton of the best one — and sends
-that to **Settings → Capture diagnostics**, where it can be read and copied
-without opening DevTools.
+Your API key, if you set one, is in `chrome.storage.local` — deliberately never
+`chrome.storage.sync`, which would ship it to Google.
 
-That turns LinkedIn's markup drifting — a silent failure that otherwise shows up
-weeks later as an empty archive — into something specific enough to fix.
+## Optional: sorting with a model
 
-> The content script's `__feedOrganizer` helpers live in the extension's
-> **isolated world**, so they are not visible from the DevTools console unless
-> you switch the context dropdown (next to the Filter box) from `top` to
-> *Feed Organizer*. Settings → Capture diagnostics avoids the issue entirely,
-> and is the supported path.
+**The archive, the search and the topics all work with no model configured.**
+Topic extraction is lexical and runs locally. This part is an upgrade, not an
+entry fee.
 
-The panel lives in a *closed shadow root* with its styles installed as a
-constructed stylesheet, so LinkedIn's CSS can't reach into it, its CSS can't
-leak out, and a page CSP that forbids inline styles can't stop it painting.
-`npm run test:hud` asserts all of that against a hostile fixture page — it also
-drives the expand-by-click the way a user would, since a closed root can't be
-reached any other way.
+If you turn it on, batches of posts go from *your* browser to *your* account:
 
-After any `npm run build`, press the **reload** ↻ icon on the extension card in
-chrome://extensions to pick up the new code.
+| Provider | Cost | Key needed |
+|---|---|---|
+| **Ollama** (local) | free | no — runs on your machine |
+| Anthropic | ~$0.02/day on a Haiku-class model | yes, your own |
+| OpenAI | similar | yes, your own |
 
-> **Already had LinkedIn open?** Chrome only injects content scripts when a page
-> loads, so tabs opened before an install or reload aren't being watched. The
-> service worker sweeps open `linkedin.com` tabs and injects into them on
-> install to cover this, but if capture ever looks dead, reloading the LinkedIn
-> tab is the first thing to try. The digest's **Capture status** panel tells you
-> which of the possible causes it is.
+A default install has no network permission for any of them. Chrome asks the
+moment you pick a provider in Settings, and declining leaves everything except
+sorting working.
 
-> The build prints several `Module "node:fs" has been externalized` warnings
-> from the Anthropic SDK. They are cosmetic: that code only runs when resolving
-> credentials from disk, which never happens with an explicit API key.
-> `npm run test:sdk` proves it — it bundles the SDK with stubs that *throw* on
-> access and confirms a request still round-trips with the right headers.
-
-## Use
-
-1. **Browse LinkedIn normally.** Posts are read out of the page as you scroll
-   past them. Nothing is fetched, clicked, scrolled, or posted on your behalf.
-2. **Open the digest** from the toolbar button instead of opening the feed.
-3. **Press "Sort N new posts."** Batches go to your LLM account and come back
-   with topic buckets, story clusters, and three scores per post. The estimated
-   cost of the pass is shown while it runs.
-4. **Edit `profile.md` in Settings.** It decides what counts as useful. There
-   are buttons to draft it from your captured activity or propose updates, but
-   they only ever *propose* — nothing is saved until you press Save.
-
----
-
-## Running it fully locally (Ollama)
-
-Pick **Ollama (local, no key)** in Settings and nothing leaves the machine at
-all — no key, no account, no cost. This is the brief's "paranoid mode".
-
-### Let Ollama talk to the extension
-
-Ollama rejects extension origins by default — a preflight from
-`chrome-extension://…` gets a flat `403`. Set `OLLAMA_ORIGINS` and restart it.
-
-**If Ollama runs as a background service** (Homebrew, or the menu-bar app — the
-usual case, and the reason `ollama serve` fails with *address already in use*):
-
-```bash
-launchctl setenv OLLAMA_ORIGINS 'chrome-extension://*'
-brew services restart ollama          # or quit and reopen Ollama.app
-```
-
-`launchctl setenv` sets the variable for the whole login session, so it survives
-reboots and service restarts. To undo it: `launchctl unsetenv OLLAMA_ORIGINS`.
-
-**If you start Ollama by hand**, just pass it inline:
+For Ollama, it needs to accept requests from the extension:
 
 ```bash
 OLLAMA_ORIGINS='chrome-extension://*' ollama serve
 ```
 
-Verify it took — `403` means it didn't, `204` means it did:
+Then **Settings → Test connection** lists the models you actually have.
+`qwen2.5:7b` is a good default; smaller models tend not to cluster well.
 
-```bash
-curl -s -o /dev/null -w '%{http_code}\n' -X OPTIONS http://127.0.0.1:11434/api/chat \
-  -H 'Origin: chrome-extension://any' -H 'Access-Control-Request-Method: POST'
-```
-
-The wildcard is convenient; to lock it to just this extension, use the ID Chrome
-shows on the extension card instead: `OLLAMA_ORIGINS='chrome-extension://<id>'`.
-For an unpacked build the ID is derived from the folder path, so it stays stable
-as long as you don't move the directory.
-
-Then in Settings press **Test connection**. It lists the models you actually
-have installed and lets you pick one; if the server isn't reachable it says so
-rather than failing silently at sort time.
-
-```bash
-ollama pull qwen2.5:7b     # a good default for this task
-```
-
-**What to expect.** A local model is slower and blunter than a hosted
-Haiku-class one, and the gap is real rather than theoretical — measured on this
-machine with the project's own fixture:
-
-| Model | 5 posts | Clustered the 3 repeats? | Bait scored | Original scored |
-|---|---|---|---|---|
-| `qwen2.5:7b` | 30s | yes | 1/10 | 9/10 |
-| `llama3.2:3b` | 9s | no | 1/10 | 9/10 |
-
-Both produce schema-valid output that the pipeline stores correctly; the 3B one
-just isn't good enough at dedup to be worth it. **Use 7B or larger**, and start
-with a **batch size of 10–15** — local context windows are small, and an
-oversized batch is the usual cause of a failed pass.
-
-`npm run test:ollama` runs that comparison against your own server, and skips
-cleanly if you aren't running one.
-
+---
 ## How it works
 
 ```
@@ -178,9 +136,10 @@ LinkedIn tab
                           ├── buckets
                           └── post_analysis  (bucket, cluster, 3 scores)
 Extension pages
-  ├── Digest   — a day at a time, bucketed, deduplicated, ranked
+  ├── Topics   — the front door: buckets found in your own feed
+  ├── Digest   — a day at a time, deduplicated and ranked
   ├── Archive  — search across everything ever captured
-  └── Settings — key, capture controls, profile.md editor, export/wipe
+  └── Settings — provider, capture controls, profile.md editor, export/wipe
 ```
 
 **Why the offscreen document.** An MV3 service worker cannot spawn a Web
@@ -230,16 +189,19 @@ pages without reloading the extension.
 
 ### What the tests cover
 
-- **Unit (197)** — the DOM parser against LinkedIn-shaped fixtures, content
+- **Unit (212)** — the DOM parser against LinkedIn-shaped fixtures, content
   hashing and dedup, count parsing, day bucketing, cluster building,
   cross-batch cluster reconciliation, the over-clustering guard, the Ollama
   request/response contract, `profile.md` parsing and interest matching, the
-  saved-posts surface, and permalink extraction across every URL shape LinkedIn
-  actually produces.
-- **End-to-end (40)** — the *shipping* `duck.ts` and `dao.ts` running in real
+  saved-posts surface, topic extraction and its quality guards, and permalink
+  extraction across every URL shape LinkedIn actually produces.
+- **End-to-end (48)** — the *shipping* `duck.ts` and `dao.ts` running in real
   Chrome against a real OPFS-backed DuckDB: schema and migrations, upsert
   semantics, search escaping and AND-semantics, digest shaping, and — the point
-  of the exercise — that the archive survives a full browser restart.
+  of the exercise — that the archive survives a full browser restart. Also the
+  permalink backfill and the merge that folds a post's old link-less row into
+  the one that has since gained a URL — both SQL, and so unreachable from a unit
+  test.
 - **Screenshots** — `npm run preview` renders every page in light and dark
   against canned data, which catches "React didn't mount" and "the stylesheet
   404'd" instantly.
@@ -289,9 +251,8 @@ pages without reloading the extension.
 
 ---
 
-## Data
+## License
 
-Nothing leaves the machine. The archive is a DuckDB file in OPFS, scoped to the
-extension. **Export everything** in Settings or Archive writes the whole
-thing — posts, activity, buckets, analyses — as JSON, and **Delete all data**
-means it.
+None yet — which means, by default, all rights reserved. If you want people to
+use and contribute to this, add one. MIT is the usual choice for a tool like
+this.
