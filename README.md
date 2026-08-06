@@ -253,6 +253,4 @@ pages without reloading the extension.
 
 ## License
 
-None yet — which means, by default, all rights reserved. If you want people to
-use and contribute to this, add one. MIT is the usual choice for a tool like
-this.
+[MIT](LICENSE). Use it, fork it, ship it.

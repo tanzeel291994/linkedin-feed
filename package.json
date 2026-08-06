@@ -20,8 +20,8 @@
     "package": "npm run build && node scripts/package.mjs"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Tanzeel Shaikh",
+  "license": "MIT",
   "type": "module",
   "private": "true",
   "dependencies": {
@@ -41,5 +41,9 @@
     "typescript": "^7.0.2",
     "vite": "^8.1.5",
     "vitest": "^4.1.10"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tanzeel291994/linkedin-feed.git"
   }
 }
