@@ -11,9 +11,8 @@ Everything the listing form asks for, written out. Copy from here.
       endorsement, and it is a common, avoidable rejection. Describe the
       integration in the *description* instead. See the note below.
 - [ ] **$5 one-time developer registration** at the Developer Dashboard.
-- [ ] **Get the code onto GitHub.** This working copy is not a git repository —
-      `git init`, commit, and push to `github.com/tanzeel291994/linkedin-feed`
-      before the listing links to it.
+- [x] ~~Get the code onto GitHub.~~ Pushed to
+      `github.com/tanzeel291994/linkedin-feed`.
 - [ ] **Host the privacy policy.** The store requires a URL, even when the answer
       is "nothing is collected." GitHub Pages or a `PRIVACY.md` permalink is fine.
 - [ ] `npm run package` → upload `release/*.zip`.
@@ -85,9 +84,19 @@ Answer each field with the matching line.
 | `alarms` | Periodically flushes the pending capture queue to the database, and optionally runs the user's opt-in sorting pass. |
 | `scripting` | Injects the capture script into a LinkedIn tab that was already open when the extension was installed or reloaded. Without it those tabs stay uncaptured until manually reloaded, which reads as the extension being broken. |
 | `clipboardWrite` | The "Copy report" button on the diagnostics panel, which lets a user send a structure-only report when the page layout changes and capture stops working. |
-| Host: `www.linkedin.com` | The content script reads the rendered feed on pages the user is already viewing, to archive posts locally. It is read-only: no synthetic events, no fetching, no automation. |
-| Host: `api.anthropic.com`, `api.openai.com` | Only used if the user enables AI sorting and supplies their own API key. The call goes from the user's browser directly to their own account. |
-| Host: `127.0.0.1`, `localhost` | Optional local model support via Ollama, so sorting can run entirely offline. |
+| Host: `www.linkedin.com` | The only required host. The content script reads the rendered feed on pages the user is already viewing, to archive posts locally. Read-only: no synthetic events, no fetching, no automation. |
+| **Optional** host: `api.anthropic.com`, `api.openai.com` | Requested at runtime, only if the user chooses that provider for the optional AI sorting pass and supplies their own key. The call goes from the user's browser directly to their own account. |
+| **Optional** host: `127.0.0.1`, `localhost` | Requested at runtime, only if the user chooses Ollama, so sorting can run entirely offline against a model on their own machine. |
+
+### Why the model hosts are optional
+
+Worth saying in the listing, because it is the honest answer to "why does a
+LinkedIn extension want to reach my localhost": **it doesn't, unless you ask it
+to.** A default install requests `www.linkedin.com` and nothing else. The
+archive, the search and the topics all work with no model configured — topic
+extraction is lexical and runs locally. Chrome only shows a model-provider
+prompt at the moment the user picks a provider in Settings, and declining it
+leaves everything except the sorting pass working.
 
 ## Data-use disclosures
 

@@ -43,12 +43,15 @@
     "clipboardWrite"
   ],
   "host_permissions": [
+    "https://www.linkedin.com/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'"
+  },
+  "optional_host_permissions": [
     "https://api.anthropic.com/*",
     "https://api.openai.com/*",
     "http://127.0.0.1/*",
     "http://localhost/*"
-  ],
-  "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'"
-  }
+  ]
 }

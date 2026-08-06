@@ -15,6 +15,11 @@ import {
 } from '@/common/messages';
 import { DEFAULT_MODEL, isLocalProvider, type LlmProviderId } from '@/common/types';
 import { errorMessage } from '@/common/log';
+import {
+  accessDeniedMessage,
+  hasProviderAccess,
+  requestProviderAccess,
+} from '@/common/permissions';
 import { listOllamaModels, type OllamaModel } from '@/llm/ollama';
 import { formatUsd, ratesFor } from '@/llm/pricing';
 import { formatRelative } from '@/common/time';
@@ -93,6 +98,13 @@ export function Settings() {
   const [probing, setProbing] = useState(false);
 
   const local = isLocalProvider(settings.provider);
+  const [providerAccess, setProviderAccess] = useState<boolean | null>(null);
+
+  // Reflects what Chrome has actually granted, not what we last asked for.
+  useEffect(() => {
+    if (!ready) return;
+    void hasProviderAccess(settings.provider, settings.ollama_base_url).then(setProviderAccess);
+  }, [ready, settings.provider, settings.ollama_base_url]);
   const models = ratesFor(settings.provider);
   const keyField = settings.provider === 'anthropic' ? 'anthropic_api_key' : 'openai_api_key';
   const apiKey =
@@ -102,6 +114,14 @@ export function Settings() {
     await save({ provider, model: DEFAULT_MODEL[provider] });
     setOllamaModels(null);
     setOllamaStatus(null);
+
+    // Ask for this provider's network access now, while the user is looking at
+    // the control that needs it. A default install has none of these — the
+    // archive works without a model, so nobody is charged for a feature they
+    // never turn on. Declining is fine and is not an error: everything except
+    // sorting keeps working.
+    const granted = await requestProviderAccess(provider, settings.ollama_base_url);
+    setProviderAccess(granted);
   }
 
   /**
@@ -249,6 +269,17 @@ export function Settings() {
                 <option value="openai">OpenAI</option>
                 <option value="ollama">Ollama (local, no key)</option>
               </select>
+              {providerAccess === false ? (
+                <p className="hint">
+                  {accessDeniedMessage(settings.provider)}{' '}
+                  <button
+                    className="ghost small"
+                    onClick={() => switchProvider(settings.provider)}
+                  >
+                    Ask again
+                  </button>
+                </p>
+              ) : null}
             </div>
             <div className="field">
               <label htmlFor="model">Model</label>
