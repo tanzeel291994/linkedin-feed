@@ -110,18 +110,24 @@ export function Settings() {
   const apiKey =
     settings.provider === 'anthropic' ? settings.anthropic_api_key : settings.openai_api_key;
 
-  async function switchProvider(provider: LlmProviderId) {
-    await save({ provider, model: DEFAULT_MODEL[provider] });
-    setOllamaModels(null);
-    setOllamaStatus(null);
-
-    // Ask for this provider's network access now, while the user is looking at
-    // the control that needs it. A default install has none of these — the
-    // archive works without a model, so nobody is charged for a feature they
-    // never turn on. Declining is fine and is not an error: everything except
-    // sorting keeps working.
-    const granted = await requestProviderAccess(provider, settings.ollama_base_url);
-    setProviderAccess(granted);
+  function switchProvider(provider: LlmProviderId) {
+    // The permission request goes FIRST, and this function is deliberately not
+    // `async` above it.
+    //
+    // Chrome only honours `permissions.request()` inside a live user gesture,
+    // and an `await` before it spends that gesture — the call then resolves
+    // false with no prompt ever shown, which looks exactly like the user
+    // declining something they were never asked. Saving the setting first is
+    // what caused that, so the save happens in the callback instead.
+    //
+    // Declining for real is fine and is not an error: everything except the
+    // sorting pass keeps working.
+    void requestProviderAccess(provider, settings.ollama_base_url).then(async (granted) => {
+      setProviderAccess(granted);
+      await save({ provider, model: DEFAULT_MODEL[provider] });
+      setOllamaModels(null);
+      setOllamaStatus(null);
+    });
   }
 
   /**

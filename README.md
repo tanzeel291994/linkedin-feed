@@ -117,11 +117,25 @@ For Ollama, two things have to be true — and both fail with the same
 "can't reach Ollama" message even though the server is answering fine.
 
 **1. Ollama must accept the extension's origin.** It returns `403 Forbidden` to
-a `chrome-extension://` origin by default. Restart it with:
+a `chrome-extension://` origin by default:
 
 ```bash
 OLLAMA_ORIGINS='chrome-extension://*' ollama serve
 ```
+
+If Ollama runs as a **Homebrew service** rather than from your terminal, that
+line does nothing — `brew services` starts it with launchd's environment, and
+`KeepAlive` respawns it the instant you kill it, so a manual `ollama serve`
+finds the port already taken. Set it on launchd instead:
+
+```bash
+launchctl setenv OLLAMA_ORIGINS 'chrome-extension://*'
+brew services restart ollama
+```
+
+Editing the plist directly does not stick — `brew services` regenerates it.
+`launchctl setenv` does not survive a reboot either, so put it in your shell
+profile or run Ollama yourself.
 
 To check whether this is your problem, from a terminal:
 
