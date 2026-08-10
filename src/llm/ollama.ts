@@ -45,9 +45,18 @@ function friendlyError(message: string, model: string, baseUrl: string): string 
     return `Ollama doesn't have "${model}". Run: ollama pull ${model}`;
   }
   if (/failed to fetch|networkerror|load failed|refused/i.test(message)) {
+    // Three different causes produce one indistinguishable browser error, and
+    // the old message named only the first. The other two both look like "the
+    // server is down" while the server is answering perfectly well.
     return (
-      `Can't reach Ollama at ${baseUrl}. Check it's running (ollama serve), and that it ` +
-      `accepts requests from this extension — see the Ollama section of the README.`
+      `Can't reach Ollama at ${baseUrl}. Three things cause this:\n\n` +
+      `1. It isn't running — start it with: ollama serve\n\n` +
+      `2. It's running but rejects this extension. Ollama returns 403 to a ` +
+      `chrome-extension:// origin unless you tell it not to. Restart it with:\n` +
+      `   OLLAMA_ORIGINS='chrome-extension://*' ollama serve\n\n` +
+      `3. This extension hasn't been granted network access to it yet. Pick ` +
+      `Ollama again in the Provider dropdown above and accept the browser ` +
+      `prompt — model access is optional, so a fresh install doesn't have it.`
     );
   }
   return message;

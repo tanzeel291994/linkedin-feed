@@ -113,11 +113,27 @@ A default install has no network permission for any of them. Chrome asks the
 moment you pick a provider in Settings, and declining leaves everything except
 sorting working.
 
-For Ollama, it needs to accept requests from the extension:
+For Ollama, two things have to be true — and both fail with the same
+"can't reach Ollama" message even though the server is answering fine.
+
+**1. Ollama must accept the extension's origin.** It returns `403 Forbidden` to
+a `chrome-extension://` origin by default. Restart it with:
 
 ```bash
 OLLAMA_ORIGINS='chrome-extension://*' ollama serve
 ```
+
+To check whether this is your problem, from a terminal:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'Origin: chrome-extension://test' http://127.0.0.1:11434/api/tags
+# 200 = fine.  403 = OLLAMA_ORIGINS is not set.
+```
+
+**2. The extension must have been granted network access to it.** Model
+providers are optional permissions, so a fresh install has none. Pick Ollama in
+the Provider dropdown and accept the browser prompt.
 
 Then **Settings → Test connection** lists the models you actually have.
 `qwen2.5:7b` is a good default; smaller models tend not to cluster well.

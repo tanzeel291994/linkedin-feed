@@ -127,6 +127,19 @@ describe('OllamaProvider', () => {
     ).rejects.toThrow(/Can't reach Ollama at http:\/\/127\.0\.0\.1:11434/);
   });
 
+  it('names all three causes, because the browser error cannot tell them apart', async () => {
+    // "Failed to fetch" is what Chrome reports whether the server is down, the
+    // server is refusing the extension's origin, or the extension was never
+    // granted access to the host. Naming only the first sends people to restart
+    // a server that is already answering.
+    globalThis.fetch = (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
+    const error = await listOllamaModels('http://127.0.0.1:11434').catch((e: Error) => e.message);
+    expect(error).toMatch(/ollama serve/);
+    expect(error).toMatch(/OLLAMA_ORIGINS/);
+    expect(error).toMatch(/chrome-extension/);
+    expect(error).toMatch(/prompt|permission|access/i);
+  });
+
   it('tells the user to shrink the batch when output is truncated', async () => {
     stubFetch(() => ({ json: { ...OK_RESPONSE, done_reason: 'length' } }));
     await expect(new OllamaProvider('http://x', 'm').requestJson(request())).rejects.toThrow(
